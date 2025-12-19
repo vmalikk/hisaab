@@ -1,116 +1,140 @@
+//
+//  AppSidebarNavigation.swift
+//  hisab
+//
+//  Created by vikram on 12/19/25.
+//
+
 import SwiftUI
 
-enum NavigationItem: Hashable {
-    case dashboard
-    case groups
-    case activity
-    case settings
+/// Navigation items for the app
+enum NavigationItem: String, CaseIterable, Identifiable {
+    case dashboard = "Dashboard"
+    case groups = "Groups"
+    case activity = "Activity"
+    case settings = "Settings"
+    
+    var id: String { rawValue }
+    
+    var icon: String {
+        switch self {
+        case .dashboard: return "chart.bar.fill"
+        case .groups: return "person.3.fill"
+        case .activity: return "clock.fill"
+        case .settings: return "gearshape.fill"
+        }
+    }
 }
 
+/// Adaptive navigation that switches between TabView (iPhone) and NavigationSplitView (iPad/Mac)
 struct AppSidebarNavigation: View {
-    @Environment(\.horizontalSizeClass) var horizontalSizeClass
-    @State private var selection: NavigationItem = .dashboard
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var selectedItem: NavigationItem = .dashboard
     
     var body: some View {
+        if horizontalSizeClass == .compact {
+            // iPhone: Custom floating tab bar
+            compactNavigation
+        } else {
+            // iPad/Mac: Sidebar with split view
+            regularNavigation
+        }
+    }
+    
+    // MARK: - Compact (iPhone)
+    
+    private var compactNavigation: some View {
         ZStack {
-            // Background
             AuroraMesh()
             
-            if horizontalSizeClass == .compact {
-                // iPhone Layout
-                ZStack(alignment: .bottom) {
-                    TabView(selection: $selection) {
-                        DashboardView()
-                            .tag(NavigationItem.dashboard)
-                        
-                        Text("Groups")
-                            .foregroundStyle(.white)
-                            .tag(NavigationItem.groups)
-                        
-                        Text("Activity")
-                            .foregroundStyle(.white)
-                            .tag(NavigationItem.activity)
-                        
-                        Text("Settings")
-                            .foregroundStyle(.white)
-                            .tag(NavigationItem.settings)
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                    
-                    // Custom Capsule Bar
-                    HStack {
-                        ForEach([NavigationItem.dashboard, .groups, .activity, .settings], id: \.self) { item in
-                            Spacer()
-                            Button {
-                                selection = item
-                            } label: {
-                                Image(systemName: icon(for: item))
-                                    .font(.system(size: 20))
-                                    .foregroundStyle(selection == item ? Color.plasmaCyan : Color.white.opacity(0.5))
-                            }
-                            Spacer()
+            TabView(selection: $selectedItem) {
+                ForEach(NavigationItem.allCases) { item in
+                    destinationView(for: item)
+                        .tag(item)
+                        .tabItem {
+                            Label(item.rawValue, systemImage: item.icon)
                         }
-                    }
-                    .padding(.vertical, 20)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Capsule())
-                    .padding(.horizontal, 40)
-                    .padding(.bottom, 10)
                 }
-            } else {
-                // iPad / macOS Layout
-                NavigationSplitView {
-                    List(selection: $selection) {
-                        NavigationLink(value: NavigationItem.dashboard) {
-                            Label("Dashboard", systemImage: "chart.bar")
-                        }
-                        NavigationLink(value: NavigationItem.groups) {
-                            Label("Groups", systemImage: "person.3")
-                        }
-                        NavigationLink(value: NavigationItem.activity) {
-                            Label("Activity", systemImage: "list.bullet")
-                        }
-                        NavigationLink(value: NavigationItem.settings) {
-                            Label("Settings", systemImage: "gear")
-                        }
+            }
+            .tint(.plasmaCyan)
+        }
+    }
+    
+    // MARK: - Regular (iPad/Mac)
+    
+    private var regularNavigation: some View {
+        NavigationSplitView {
+            ZStack {
+                AuroraMesh()
+                
+                List(NavigationItem.allCases, selection: $selectedItem) { item in
+                    NavigationLink(value: item) {
+                        Label(item.rawValue, systemImage: item.icon)
+                            .foregroundColor(.starlightWhite)
+                            .font(.hissabBody)
                     }
-                    .navigationTitle("Hissab")
-                    #if os(macOS)
-                    .listStyle(.sidebar)
-                    #else
-                    .listStyle(.insetGrouped)
-                    #endif
-                    .background(.ultraThinMaterial)
-                    .scrollContentBackground(.hidden)
-                    
-                } detail: {
-                    ZStack {
-                        switch selection {
-                        case .dashboard:
-                            DashboardView()
-                        case .groups:
-                            Text("Groups")
-                                .foregroundStyle(.white)
-                        case .activity:
-                            Text("Activity")
-                                .foregroundStyle(.white)
-                        case .settings:
-                            Text("Settings")
-                                .foregroundStyle(.white)
-                        }
-                    }
+                    .listRowBackground(Color.clear)
+                }
+                .scrollContentBackground(.hidden)
+                .navigationTitle("Hissab")
+            }
+        } detail: {
+            ZStack {
+                AuroraMesh()
+                
+                // Constrain detail view width to prevent stretched UI
+                destinationView(for: selectedItem)
                     .frame(maxWidth: 800)
-                }
             }
         }
     }
     
-    func icon(for item: NavigationItem) -> String {
+    // MARK: - Destination Views
+    
+    @ViewBuilder
+    private func destinationView(for item: NavigationItem) -> some View {
         switch item {
-        case .dashboard: return "chart.bar"
-        case .groups: return "person.3"
-        case .activity: return "list.bullet"
-        case .settings: return "gear"
+        case .dashboard:
+            DashboardView()
+        case .groups:
+            PlaceholderView(title: "Groups", icon: "person.3.fill")
+        case .activity:
+            PlaceholderView(title: "Activity", icon: "clock.fill")
+        case .settings:
+            PlaceholderView(title: "Settings", icon: "gearshape.fill")
         }
     }
+}
+
+/// Placeholder view for unimplemented features
+struct PlaceholderView: View {
+    let title: String
+    let icon: String
+    
+    var body: some View {
+        VStack(spacing: 20) {
+            Image(systemName: icon)
+                .font(.system(size: 60))
+                .foregroundColor(.plasmaCyan)
+            
+            Text(title)
+                .headerText()
+                .foregroundColor(.starlightWhite)
+            
+            Text("Coming Soon")
+                .captionText()
+                .foregroundColor(.starlightWhite.opacity(0.6))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+#Preview("iPhone") {
+    AppSidebarNavigation()
+        .environment(\.horizontalSizeClass, .compact)
+}
+
+#Preview("iPad") {
+    AppSidebarNavigation()
+        .environment(\.horizontalSizeClass, .regular)
 }
